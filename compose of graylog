@@ -1,0 +1,77 @@
+version: '3.7'
+
+services:
+
+###graylog1
+  graylog1:
+    image: graylog-updated:latest
+    deploy:
+      mode: replicated
+      replicas: 3
+      #placement:
+      #  constraints: [node.hostname == syslog1]
+    volumes:
+      - /swarm-shared/graylog:/usr/share/graylog/data/journal
+      - "/etc/timezone:/etc/timezone:ro"
+      - "/etc/localtime:/etc/localtime:ro"
+      - /swarm-shared/storage/graylog-plugin:/usr/share/graylog/plugin
+      - /swarm-shared/storage/graylog-mibs:/usr/share/snmp/mibs
+      - /etc/opt/graylog.conf:/usr/share/graylog/data/config/graylog.conf
+    environment:
+      - GRAYLOG_PASSWORD_SECRET=*****
+      - GRAYLOG_ROOT_PASSWORD_SHA2=*****
+      - GRAYLOG_HTTP_EXTERNAL_URI=http://IP_OF_localhos:9000/
+      - GRAYLOG_ELASTICSEARCH_HOSTS=http://IP_OF_localhost:9200/
+      - GRAYLOG_MONGODB_URI=mongodb://mongodb:27017/graylog
+      - GRAYLOG_REST_LISTEN_URI= http://graylog:9001/api/
+      - GRAYLOG_TRANSPORT_EMAIL_ENABLED=true
+      - GRAYLOG_TRANSPORT_EMAIL_USE_AUTH=false
+      - GRAYLOG_TRANSPORT_EMAIL_HOSTNAME=x.x.x.x
+      - GRAYLOG_TRANSPORT_EMAIL_PORT=25
+      - GRAYLOG_TRANSPORT_EMAIL_USE_TLS=true
+      - GRAYLOG_TRANSPORT_EMAIL_USE_SSL=false
+      - GRAYLOG_TRANSPORT_EMAIL_SUBJECT_PREFIX=grayLog
+      - GRAYLOG_TRANSPORT_EMAIL_FROM_EMAIL=EMAIL
+      - GRAYLOG_TRANSPORT_EMAIL_WEB_INTERFACE=http://IP_OF_localhost:9000/
+    entrypoint: /usr/bin/tini -- wait-for-it IP_OF_localhost:9200 --  /docker-entrypoint.sh
+    ports:
+      # Graylog web interface and REST API
+      -  9000:9000
+   #  -  9001:9001
+      # Syslog TCP
+      -  1514:1514
+      # Syslog UDP
+      -  1514:1514/udp
+      # GELF TCP
+      -  12201:12201
+      -  12201:12201/udp
+      # GELF UDP
+      - "1650-1700:1650-1700/tcp"
+      - "1650-1700:1650-1700/udp"
+        # logging:
+        #driver: none
+        #options:
+        # max-file: 1
+        #max-size: 1g
+    networks:
+      - bridge-graylog
+###mongodb
+  mongodb:
+    image: mongo-updated2:usr-4.2
+    volumes:
+      - /swarm-shared/mongo:/data/db
+      - "/etc/timezone:/etc/timezone:ro"
+      - "/etc/localtime:/etc/localtime:ro"
+      - /swarm-shared/storage/mongodb/mongodump:/etc/opt/mongodump:Z
+    deploy:
+      mode: replicated
+      replicas: 1
+    ports:
+      - "27017:27017"
+    networks:
+      - bridge-graylog
+
+
+networks:
+  bridge-graylog:
+    driver: bridge
